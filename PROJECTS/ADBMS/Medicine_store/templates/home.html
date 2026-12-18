@@ -1,5 +1,4 @@
-{% extends "layout.html" %}
-{% block content %}
+{% extends "layout.html" %} {% block content %}
 <h3>Available Medicines</h3>
 <div class="row">
   {% for med in medicines %}
@@ -7,9 +6,20 @@
     <div class="card mb-3">
       <div class="card-body">
         <h5>{{ med.name }}</h5>
-        <p>💰 Price: ₹{{ med.price }}<br>📦 Stock: {{ med.stock }}</p>
-        <form action="{{ url_for('buy_medicine', medicine_id=med.id) }}" method="POST">
-          <input type="number" name="quantity" min="1" max="{{ med.stock }}" value="1" class="form-control mb-2" required>
+        <p>💰 Price: ₹{{ med.price }}<br />📦 Stock: {{ med.stock }}</p>
+        <form
+          action="{{ url_for('buy_medicine', medicine_id=med.id) }}"
+          method="POST"
+        >
+          <input
+            type="number"
+            name="quantity"
+            min="1"
+            max="{{ med.stock }}"
+            value="1"
+            class="form-control mb-2"
+            required
+          />
           <button class="btn btn-success btn-sm w-100">Buy</button>
         </form>
       </div>

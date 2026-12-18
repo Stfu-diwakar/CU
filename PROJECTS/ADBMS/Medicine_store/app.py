@@ -1,27 +1,32 @@
-from flask import Flask, render_template, request, redirect, session, url_for, flash
-from flask_sqlalchemy import SQLAlchemy
-from werkzeug.security import generate_password_hash, check_password_hash
+import os
+import secrets
 from datetime import datetime
 
+from flask import Flask, flash, redirect, render_template, request, session, url_for
+from flask_sqlalchemy import SQLAlchemy
+from werkzeug.security import check_password_hash, generate_password_hash
+
 app = Flask(__name__)
-app.secret_key = "secret123"
+app.secret_key = os.environ.get("SECRET_KEY", secrets.token_hex(32))
 app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///database.db"
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
 db = SQLAlchemy(app)
 
-# -------------------- MODELS --------------------
+
 class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(50), unique=True, nullable=False)
     password = db.Column(db.String(200), nullable=False)
     purchases = db.relationship("Purchase", backref="buyer", lazy=True)
 
+
 class Medicine(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(100), nullable=False)
     price = db.Column(db.Float, nullable=False)
     stock = db.Column(db.Integer, nullable=False)
+
 
 class Purchase(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -32,13 +37,14 @@ class Purchase(db.Model):
     date = db.Column(db.DateTime, default=datetime.utcnow)
     medicine = db.relationship("Medicine")
 
-# -------------------- ROUTES --------------------
+
 @app.route("/")
 def index():
     if "user" not in session:
         return redirect(url_for("login"))
     medicines = Medicine.query.all()
     return render_template("home.html", medicines=medicines, user=session["user"])
+
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
@@ -53,6 +59,7 @@ def login():
         else:
             flash("Invalid username or password")
     return render_template("login.html")
+
 
 @app.route("/signup", methods=["GET", "POST"])
 def signup():
@@ -69,11 +76,13 @@ def signup():
             return redirect(url_for("login"))
     return render_template("signup.html")
 
+
 @app.route("/logout")
 def logout():
     session.clear()
     flash("You have logged out.")
     return redirect(url_for("login"))
+
 
 @app.route("/buy/<int:medicine_id>", methods=["POST"])
 def buy_medicine(medicine_id):
@@ -92,13 +101,14 @@ def buy_medicine(medicine_id):
         user_id=session["uid"],
         medicine_id=medicine_id,
         quantity=quantity,
-        total_price=total
+        total_price=total,
     )
     med.stock -= quantity
     db.session.add(purchase)
     db.session.commit()
     flash(f"Purchased {quantity} x {med.name} successfully!")
     return redirect(url_for("index"))
+
 
 @app.route("/purchases")
 def view_purchases():
@@ -107,7 +117,7 @@ def view_purchases():
     purchases = Purchase.query.filter_by(user_id=session["uid"]).all()
     return render_template("purchases.html", purchases=purchases)
 
-# -------------------- DATABASE INIT --------------------
+
 def create_tables():
     with app.app_context():
         db.create_all()
@@ -116,12 +126,12 @@ def create_tables():
                 Medicine(name="Paracetamol", price=25.0, stock=50),
                 Medicine(name="Amoxicillin", price=80.0, stock=30),
                 Medicine(name="Cough Syrup", price=60.0, stock=40),
-                Medicine(name="Pain Relief Gel", price=100.0, stock=20)
+                Medicine(name="Pain Relief Gel", price=100.0, stock=20),
             ]
             db.session.bulk_save_objects(meds)
             db.session.commit()
 
-# -------------------- MAIN --------------------
+
 if __name__ == "__main__":
     create_tables()
-    app.run(debug=True)
+    app.run(debug=os.environ.get("FLASK_DEBUG") == "1")
